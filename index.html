@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MSE806 Week 4 – Bus Data Dashboard and Auckland C-ITS Scenario</title>
+  <meta name="description" content="Data visualisation of 50 Dublin bus GPS pings, plus an illustrative Auckland City Link C-ITS scenario. MSE806 Intelligent Transportation Systems, Week 4.">
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Chart.js 4.4.1 (MIT): local copy first, so the page works offline; CDN only as a backup -->
+  <script src="js/vendor/chart.umd.min.js"></script>
+  <script>window.Chart || document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"><\/script>')</script>
+</head>
+<body>
+<header class="site-header">
+  <h1>Bus Data Dashboard and Auckland C-ITS Scenario</h1>
+  <p>MSE806 Intelligent Transportation Systems · Week 4: Data Analytics for ITS and C-ITS</p>
+  <p>Part A analyses the real class dataset (<code>bus_combined.xlsx</code>, Dublin). Part B is an illustrative Auckland CBD scenario.</p>
+  <span class="date-chip">Prepared: Saturday 12 December 2026 (NZ time)</span>
+</header>
+
+<nav class="top" aria-label="Sections">
+  <a href="#overview">KPIs</a>
+  <a href="#delay">Delay</a>
+  <a href="#relations">Scatter plots</a>
+  <a href="#tsp">TSP</a>
+  <a href="#risk">Breakdown risk</a>
+  <a href="#table">Data table</a>
+  <a href="#findings">Findings</a>
+  <a href="#scenario">Auckland scenario</a>
+  <a href="#flow">C-ITS flow</a>
+  <a href="#wh">10 WH Q&amp;A</a>
+  <a href="#links">Assignments</a>
+</nav>
+
+<main>
+  <div class="note cdn-warning" role="alert"><strong>Charts could not load.</strong> Check that the file <code>js/vendor/chart.umd.min.js</code> is still in this folder, or connect to the internet and refresh. The tables, diagrams and text still work.</div>
+
+  <!-- ===================== PART A ===================== -->
+  <div class="part-title">
+    <h2>Part A · Dublin bus dataset (real class data)</h2>
+    <p>50 GPS pings · 10 buses · routes 39A, 46A and 15 · 5 city-centre stops · morning peak (08:00–09:41)</p>
+  </div>
+
+  <section id="overview">
+    <div class="filters" role="group" aria-label="Filters for Part A">
+      <label>Route <select id="fRoute"><option value="">All routes</option></select></label>
+      <label>Stop <select id="fStop"><option value="">All stops</option></select></label>
+      <label>Breakdown risk <select id="fRisk"><option value="">All</option><option>High</option><option>Low</option></select></label>
+      <label>TSP requested <select id="fTsp"><option value="">All</option><option value="1">Yes (1)</option><option value="0">No (0)</option></select></label>
+      <button class="btn" id="fReset" type="button">Reset filters</button>
+      <span class="filter-status" id="fStatus"></span>
+    </div>
+    <div class="notes-bar"><span>Each graph has a <span class="i" aria-hidden="true">i</span> <b>Notes</b> panel: objective, question, answer, conditions, the Auckland link and a report hint. Notes describe the full dataset (no filters).</span>
+      <span class="nb-btns"><button class="btn" type="button" id="notesShow">Show all notes</button><button class="btn" type="button" id="notesHide">Hide all notes</button></span></div>
+    <h2>Key performance indicators</h2>
+    <p class="lead">Delay = actual time − scheduled time, in minutes. "On time" here means 2 minutes late or less. All tiles and charts update with the filters above.</p>
+    <div class="kpis" id="kpis"></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Give a one-glance summary of how the Dublin buses performed in the morning peak.</p>
+          <p class="q"><b>Question:</b> Overall, are the buses on time, fast and healthy?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li>The average bus is <b>5.8 min late</b>; the worst ping is 10.2 min late.</li><li>Only <b>9 of 50 pings (18%)</b> are on time (2 min late or less).</li><li>The average speed is only <b>12.4 km/h</b>, which is slow city-centre traffic.</li><li><b>66%</b> of pings asked for signal priority (TSP), so most buses felt late.</li><li><b>4 of 10 buses</b> have a High breakdown risk.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Full dataset: 50 pings, one morning (08:00–09:41). "On time" = 2 min late or less (our own rule). The tiles change when you use the filters.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> The scenario bus (+7 min, 8 km/h) is worse than the Dublin average on both delay and speed. It sits in the "late and slow" group.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> Across 50 GPS records, buses were on average 5.8 minutes behind schedule, and fewer than one in five arrived within two minutes of the timetable.</p>
+        </div>
+      </details>
+  </section>
+
+  <section id="delay">
+    <h2>Where and on which route are buses late?</h2>
+    <p class="lead">Average delay by route, by stop and by bus. The stop × route grid shows the hotspots: darker blue means more delay.</p>
+    <div class="legend"><span style="--c:var(--s1)">Route 39A</span><span style="--c:var(--s2)">Route 46A</span><span style="--c:var(--s3)">Route 15</span></div>
+    <div class="grid g2">
+      <div class="card"><h3>Mean delay by route</h3><p class="sub">Minutes late (average of pings)</p><div class="chart-box"><canvas id="cRoute" aria-label="Bar chart of mean delay by route"></canvas></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Compare the three routes to find which one needs help first.</p>
+          <p class="q"><b>Question:</b> Which route has the most delay?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li><b>Route 15 is the worst</b>: 7.6 min late on average.</li><li>Route 39A is in the middle: 6.1 min.</li><li><b>Route 46A is the best</b>: 3.7 min, about half of Route 15.</li><li>Route 15 is also the slowest (9.2 km/h) and the most crowded (69 passengers on average).</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Mean of all pings per route (Route 15: 15 pings, 39A: 20, 46A: 15). Means hide spread; one very late bus can pull a mean up.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> The City Link bus (+7 min) behaves like a Route 15 bus. A city should give priority first to its worst route (here Route 15).</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> Route 15 recorded the highest mean delay (7.6 min), roughly double that of Route 46A (3.7 min), so it is the first candidate for priority measures.</p>
+        </div>
+      </details></div>
+      <div class="card"><h3>Mean delay by stop</h3><p class="sub">Stops in travel order (101 → 105)</p><div class="chart-box"><canvas id="cStop" aria-label="Bar chart of mean delay by stop"></canvas></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Find the places (stops) where delay is highest.</p>
+          <p class="q"><b>Question:</b> At which stop are buses most late, and does delay grow along the route?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li>Delay is lowest at the first stop, <b>O'Connell St Lower (2.8 min)</b>.</li><li>It grows at Parnell Square West (5.3 min).</li><li>It peaks at <b>Dawson Street (7.5 min)</b> and <b>College Green (7.3 min)</b>: these are the hotspots.</li><li>It falls a little at Leeson Street Bridge (6.3 min), where traffic eases.</li><li>So delay <b>builds up</b> as buses move into the city centre.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Stops are in travel order 101 → 105. Each bar is the mean of 10 pings from all routes.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> In the scenario, the hotspots are the busy Queen St junctions (Victoria St and Wellesley St). That is where RSUs and TSP should go, just like College Green and Dawson St in Dublin.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> Delay accumulated along the corridor, rising from 2.8 minutes at the first stop to a peak of about 7.5 minutes at Dawson Street and College Green.</p>
+        </div>
+      </details></div>
+      <div class="card"><h3>Mean delay by bus</h3><p class="sub">Bar colour = the bus's route</p><div class="chart-box"><canvas id="cBus" aria-label="Bar chart of mean delay by bus"></canvas></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Check whether delay is a problem of a few buses or of the whole fleet.</p>
+          <p class="q"><b>Question:</b> Which individual buses are the latest?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li><b>DB_103 (Route 15)</b> is the latest bus: 8.3 min on average.</li><li>DB_106 (Route 15) is next: 7.9 min.</li><li><b>DB_102 (Route 46A)</b> is almost on time: 1.0 min.</li><li>8 of 10 buses are more than 5 min late, so delay is a <b>fleet-wide</b> problem, not one bad bus.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Each bus has 5 pings. Bar colour shows the route. DB_102 ran two short trips, early in the morning.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> One scenario bus is like one bar here. To judge City Link fairly, we would need many buses and many days, not one sample.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> Mean delay per vehicle ranged from 1.0 minute (DB_102) to 8.3 minutes (DB_103), and most buses exceeded five minutes, which points to a corridor problem rather than a single faulty vehicle.</p>
+        </div>
+      </details></div>
+      <div class="card"><h3>Delay hotspots: stop × route</h3><p class="sub">Mean delay in minutes (– = no pings)</p><div class="table-wrap"><table class="heat" id="heat"></table></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Combine route and stop in one view to find the exact hotspot.</p>
+          <p class="q"><b>Question:</b> Which route-and-stop pair has the worst delay?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li>The darkest cell is <b>Route 15 at College Green (8.9 min)</b>.</li><li>Next are Route 39A at Dawson St (8.7 min) and Route 15 at Dawson St (8.6 min).</li><li>The lightest cell is Route 46A at O'Connell St (1.4 min).</li><li>Every route gets darker in the middle stops, so the <b>city-centre junctions</b> cause most delay.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Each cell is a mean of only 3–4 pings, so treat single cells with care. Darker blue = more delay. Hover a cell to see the number of pings.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> For City Link, the same grid would be stop (Britomart, Victoria St, Wellesley St, K Road) × time of day. The scenario bus at Victoria–Wellesley St is a "dark cell".</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> The cross-tabulation shows the greatest delay for Route 15 at College Green (8.9 min), confirming the central junctions as the main hotspots.</p>
+        </div>
+      </details></div>
+    </div>
+  </section>
+
+  <section id="relations">
+    <h2>What goes with delay?</h2>
+    <p class="lead">Each dot is one GPS ping. <em>r</em> is the Pearson correlation (−1 to +1). A strong link does not prove cause: crowded buses and slow traffic happen together at the same busy stops.</p>
+    <div class="legend"><span style="--c:var(--s1)">Route 39A</span><span style="--c:var(--s2)">Route 46A</span><span style="--c:var(--s3)">Route 15</span></div>
+    <div class="grid g2">
+      <div class="card"><h3>Delay vs passengers <span id="rPass"></span></h3><p class="sub">More passengers → longer dwell time at stops</p><div class="chart-box tall"><canvas id="cScPass" aria-label="Scatter plot of delay against passenger count"></canvas></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Test whether more passengers go with more delay.</p>
+          <p class="q"><b>Question:</b> Does delay rise when the bus is more crowded?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li>Yes. The dots go <b>up to the right</b>: more passengers, more delay.</li><li>The link is very strong: <b>r = 0.91</b> (1.0 would be a perfect line).</li><li>A simple line gives: delay ≈ −4.80 + 0.185 × passengers. So about <b>+1 min for every 5–6 extra passengers</b>.</li><li>Route 15 dots (green) sit at the top right: full and late.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Correlation is not cause. Crowds and traffic both peak at the same stops and times. Small sample (50 pings, one morning).</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> With <b>70 passengers</b>, the Dublin line predicts about <b>8.2 min</b> of delay. The scenario's 7 min is realistic. Faster boarding (tag-on cards, all-door boarding) could help.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> Passenger load showed a strong positive correlation with delay (r = 0.91), which is consistent with longer dwell times at busy stops.</p>
+        </div>
+      </details></div>
+      <div class="card"><h3>Delay vs speed <span id="rSpeed"></span></h3><p class="sub">Slower buses → more delay</p><div class="chart-box tall"><canvas id="cScSpeed" aria-label="Scatter plot of delay against speed"></canvas></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Test whether slower buses are later.</p>
+          <p class="q"><b>Question:</b> Does delay rise when speed drops?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li>Yes. The dots go <b>down to the right</b>: faster bus, less delay.</li><li>The link is very strong and negative: <b>r = −0.90</b>.</li><li>A simple line gives: delay ≈ 11.55 − 0.461 × speed. So about <b>+1 min for every 2 km/h slower</b>.</li><li>Most late pings are below 10 km/h.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Speed and delay are measured on the same ping, so each partly explains the other. Not proof of cause. One morning only.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> At <b>8 km/h</b>, the Dublin line predicts about <b>7.9 min</b> of delay, close to the scenario's 7 min. Bus lanes and TSP on Queen St raise speed.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> Speed was strongly and negatively correlated with delay (r = −0.90); pings below 10 km/h were consistently the most delayed.</p>
+        </div>
+      </details></div>
+    </div>
+  </section>
+
+  <section id="tsp">
+    <h2>Transit Signal Priority (TSP)</h2>
+    <p class="lead">TSP = 1 means the bus asked the traffic signal for priority. Buses ask when they are already late, so the "Yes" group has higher delay. This shows <strong>need</strong> for TSP, not that TSP causes delay.</p>
+    <div class="grid g2">
+      <div class="card"><h3>Mean delay: TSP requested vs not</h3><p class="sub">Minutes late; n = number of pings</p><div class="chart-box"><canvas id="cTsp" aria-label="Bar chart of mean delay by TSP request"></canvas></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Compare pings that asked for signal priority with pings that did not.</p>
+          <p class="q"><b>Question:</b> Are TSP-requesting buses more late?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li>Pings with <b>TSP = 1</b> average <b>7.1 min</b> late (n = 33).</li><li>Pings with <b>TSP = 0</b> average <b>3.3 min</b> late (n = 17).</li><li>The gap is about 3.8 min.</li><li>This shows that <b>late buses ask</b> for priority. It shows the <b>need</b> for TSP, not its effect.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> TSP is requested <i>because</i> a bus is late (reverse cause). We cannot see if the request was granted. To measure the benefit, compare the same route before and after TSP.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> The scenario bus is +7 min with TSP = 1, exactly like the Dublin TSP group (7.1 min). The rule "delay > 5 min and TSP = 1 → green extension" would fire.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> Records with a priority request averaged 7.1 minutes of delay against 3.3 minutes without, indicating where signal priority is most needed rather than its effect.</p>
+        </div>
+      </details></div>
+      <div class="card"><h3>TSP requests by stop</h3><p class="sub">Count of pings with TSP = 1</p><div class="chart-box"><canvas id="cTspStop" aria-label="Bar chart of TSP requests by stop"></canvas></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Find where buses ask for priority most often.</p>
+          <p class="q"><b>Question:</b> At which stops do buses request TSP the most?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li><b>College Green (9 requests)</b> is the top stop.</li><li>Then Parnell Square West (8) and Dawson Street (7).</li><li>O'Connell St (5) and Leeson St Bridge (4) have fewer.</li><li>The busiest TSP stops match the delay hotspots, so these junctions should get <b>RSUs and TSP first</b>.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Counts, out of 10 pings per stop. A request is not the same as a granted green light.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> In Auckland, the same chart would rank Queen St junctions. In the scenario, Victoria St and Wellesley St get the RSUs (see Figure 1).</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> Priority requests clustered at College Green (9 of 10 records) and Parnell Square West (8 of 10), which suggests these junctions should be equipped first.</p>
+        </div>
+      </details></div>
+    </div>
+  </section>
+
+  <section id="risk">
+    <h2>Vehicle health and breakdown risk</h2>
+    <p class="lead">Engine temperature, CO₂ and breakdown risk are fixed per bus in this dataset, so these charts use one value per bus (10 buses). Red = High risk, green = Low risk; each bar is also labelled.</p>
+    <div class="legend"><span style="--c:var(--critical)">⚠ High risk</span><span style="--c:var(--good)">✔ Low risk</span></div>
+    <div class="grid g2">
+      <div class="card"><h3>Engine temperature by bus (°C)</h3><p class="sub">Dashed line = 100 °C warning level used in Part B</p><div class="chart-box"><canvas id="cTemp" aria-label="Bar chart of engine temperature by bus"></canvas></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Check if engine temperature can warn us about breakdowns.</p>
+          <p class="q"><b>Question:</b> Do High-risk buses run hotter?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li>Yes. High-risk buses average <b>102.3 °C</b>; Low-risk buses average <b>90.7 °C</b>.</li><li>Three High-risk buses are above the 100 °C line: DB_106 (106 °C), DB_103 (104 °C) and DB_107 (101 °C).</li><li>DB_101 is High risk at 98 °C, so temperature is a strong clue, but <b>not the only</b> cause of risk.</li><li>All Low-risk buses are at or below 96 °C.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> One value per bus (10 buses). The 100 °C line is our teaching threshold, not an official limit. Risk labels come from the dataset.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> The scenario bus is at <b>103 °C</b>, above the line and close to the Dublin High-risk mean. The rule "engine > 100 °C and High risk → maintenance alert" would fire.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> Buses classed as high breakdown risk ran on average about 12 °C hotter than low-risk buses (102.3 °C vs 90.7 °C), so engine temperature is a useful early-warning signal.</p>
+        </div>
+      </details></div>
+      <div class="card"><h3>CO₂ emissions by bus (g/km)</h3><p class="sub">Hotter engines also emit more CO₂</p><div class="chart-box"><canvas id="cCo2" aria-label="Bar chart of CO2 by bus"></canvas></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Link vehicle health with the environment.</p>
+          <p class="q"><b>Question:</b> Do High-risk buses also emit more CO₂?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li>Yes. High-risk buses average <b>1,438 g/km</b>; Low-risk buses <b>993 g/km</b> (about 45% more).</li><li>The highest is DB_106 (1,620 g/km), also the hottest engine.</li><li>The lowest is DB_105 (830 g/km).</li><li>So fixing unhealthy buses helps both <b>reliability</b> and <b>emissions</b>.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> One value per bus. CO₂ also depends on bus age, load and stop-start driving, which this dataset does not separate.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> A hot, High-risk City Link bus is likely to emit more CO₂ too. Predictive maintenance supports Auckland's low-emission goals.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> High-risk vehicles emitted about 45% more CO₂ per kilometre than low-risk vehicles (1,438 vs 993 g/km), linking maintenance to environmental outcomes.</p>
+        </div>
+      </details></div>
+    </div>
+    <div class="grid g3" style="margin-top:16px" id="riskTiles"></div>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Put the health numbers side by side.</p>
+          <p class="q"><b>Question:</b> How different are High-risk and Low-risk buses?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li>Engine: 102.3 °C vs 90.7 °C.</li><li>CO₂: 1,438 vs 993 g/km.</li><li>Delay: 7.0 vs 5.0 min, so High-risk buses are also later.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Temperature and CO₂ use one value per bus; delay uses all pings. High-risk buses are mostly on Routes 15 and 39A, so route also affects delay.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> The scenario bus (103 °C, High risk, +7 min) matches the High-risk column on all three measures.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> High-risk buses were hotter, dirtier and later than low-risk buses on every measure.</p>
+        </div>
+      </details>
+  </section>
+
+  <section id="table">
+    <h2>Data table</h2>
+    <p class="lead">Click a column heading to sort. Use the filters at the top, or type in the search box (bus, stop or ping ID).</p>
+    <div class="filters">
+      <label>Search <input id="fSearch" type="search" placeholder="e.g. DB_106 or Dawson"></label>
+      <a class="btn" href="data/bus_combined.csv" download>Download CSV</a>
+      <a class="btn" href="data/bus_combined.json" download>Download JSON</a>
+      <span class="filter-status" id="tStatus"></span>
+    </div>
+    <div class="card"><div class="table-wrap" style="max-height:520px"><table id="dataTable"></table></div></div>
+  </section>
+
+  <section id="findings">
+    <h2>Key findings (simple English)</h2>
+    <div class="card"><ul class="findings" id="findingsList"></ul></div>
+  </section>
+
+  <!-- ===================== PART B ===================== -->
+  <div class="part-title" style="border-left-color: var(--note-border)">
+    <h2>Part B · Auckland CBD scenario (illustrative)</h2>
+    <p>One sample City Link bus, Britomart → Queen Street → K Road, weekday 8:00 AM peak</p>
+  </div>
+
+  <section id="scenario">
+    <div class="note"><strong>Important:</strong> All Auckland numbers below are <strong>illustrative sample values</strong> made for learning. They are not real Auckland Transport data. The comparisons use the Dublin dataset from Part A.</div>
+    <div class="scenario-grid" style="margin-top:16px">
+      <figure class="figure" style="margin:0">
+        <img src="images/auckland_citylink_scenario_map.svg" alt="Illustrative map of the City Link bus on Queen Street between Britomart and K Road, with roadside units at Victoria Street and Wellesley Street and a link to the traffic management centre.">
+        <figcaption>Figure 1. Map-style illustration (not to scale). The bus sends CAM messages to roadside units (RSUs) at signalised junctions.</figcaption>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Show where the scenario happens and where the C-ITS parts sit.</p>
+          <p class="q"><b>Question:</b> Where are the bus, the RSUs and the TMC in the scenario?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li>The bus runs from <b>Britomart</b> (near the harbour) up <b>Queen St</b> to <b>K Road</b>.</li><li>At 8 AM it is between Victoria St and Wellesley St, sending CAMs.</li><li>Two <b>RSUs with edge nodes</b> sit at the signalised junctions.</li><li>The RSUs link to the <b>TMC/cloud</b> by fibre or 4G/5G.</li><li>Two actions follow: green extension (TSP) and a maintenance alert.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Not to scale. Street layout is simplified. All numbers are sample values.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> This is the Auckland version of the Dublin hotspots: busy central junctions with crowded, slow buses.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> In the illustrative scenario, roadside units at two Queen Street junctions receive the bus's cooperative awareness messages and forward them to the traffic management centre.</p>
+        </div>
+      </details>
+      </figure>
+      <div class="card">
+        <h3>The scenario bus at 8:00 AM</h3>
+        <p class="sub">City Link · Britomart → Queen St → K Road · sample data</p>
+        <div class="fact-list">
+          <div class="fact"><div class="k">Delay</div><div class="v">+7 min</div></div>
+          <div class="fact"><div class="k">Passengers</div><div class="v">70</div></div>
+          <div class="fact"><div class="k">Speed</div><div class="v">8 km/h</div></div>
+          <div class="fact"><div class="k">TSP requested</div><div class="v">1 (Yes)</div></div>
+          <div class="fact"><div class="k">Engine temp</div><div class="v">103 °C</div></div>
+          <div class="fact"><div class="k">Breakdown risk</div><div class="v"><span class="pill high">⚠ High</span></div></div>
+        </div>
+        <h3 style="margin-top:16px">How does it compare with Dublin?</h3>
+        <div class="table-wrap"><table id="compareTable"></table></div>
+        <p class="sub" style="margin-top:10px" id="predictText"></p>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Check that the Auckland sample numbers are realistic, using real Dublin data.</p>
+          <p class="q"><b>Question:</b> How does the City Link scenario bus compare with Dublin?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li>Delay 7 min: a little above the Dublin mean (5.8) and close to Route 15 (7.6).</li><li>Passengers 70: above the Dublin mean (57), same as Route 15 (69).</li><li>Speed 8 km/h: slower than Dublin (12.4) and Route 15 (9.2).</li><li>Engine 103 °C: close to the Dublin High-risk mean (102.3).</li><li>Both regression lines (8.2 and 7.9 min) agree that +7 min is realistic.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Dublin is not Auckland: different roads, signals and fleets. This is a sense check for teaching, not a forecast.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> Use this table to justify why the scenario numbers are believable before you apply the C-ITS rules.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> The illustrative Auckland values fall within the range observed in the Dublin data, in particular for Route 15, which supports their use as a teaching scenario.</p>
+        </div>
+      </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="flow">
+    <h2>C-ITS data-to-action flow</h2>
+    <p class="lead">This is how the bus data becomes action: OBU → CAM → RSU/edge → TMC/cloud → TSP, DENM and maintenance.</p>
+    <figure class="figure" style="margin:0">
+      <img src="images/cits_data_to_action_flow.svg" alt="Flow diagram: OBU sensors feed a CAM message, sent over ITS-G5 or C-V2X to an RSU with an edge node, then to the TMC and cloud. Outputs are TSP green extension, a DENM warning and a maintenance alert, with feedback to passengers and the driver.">
+      <figcaption>Figure 2. C-ITS flow for the scenario (illustrative). It matches the four ITS layers from Week 3: perception, network, database and application.</figcaption>
+      <details class="info">
+        <summary><span class="i" aria-hidden="true">i</span> Notes: objective, question and answer <span class="sh">show / hide</span></summary>
+        <div class="info-body">
+          <p><b>Objective:</b> Explain how raw bus data becomes a decision and an action.</p>
+          <p class="q"><b>Question:</b> How does C-ITS turn the bus data into action?</p>
+          <div class="a"><b>Answer – what the graph says:</b><ol><li><b>Sense:</b> the OBU reads GPS, passengers, delay and engine data.</li><li><b>Communicate:</b> it sends a CAM (ETSI EN 302 637-2) over ITS-G5 or C-V2X.</li><li><b>Process:</b> the RSU and edge node check the message in milliseconds.</li><li><b>Decide:</b> the TMC/cloud runs rules and analytics (like Part A).</li><li><b>Act:</b> TSP green extension, DENM warning if the bus stops, and a maintenance alert.</li><li><b>Feedback:</b> passengers get a new ETA.</li></ol></div>
+          <p class="cond"><b>Conditions:</b> Teaching diagram. Real systems also need security (certificates), data quality checks and operator control.</p>
+          <p class="akl"><b>Auckland City Link link (illustrative):</b> Every step uses the scenario values: +7 min and TSP = 1 → TSP; 103 °C and High risk → maintenance.</p>
+          <p class="hint"><b>Report hint (rewrite in your own words):</b> The data-to-action chain follows the four ITS layers: perception (OBU), network (CAM via RSU), database and analytics (TMC/cloud), and application (TSP, DENM, maintenance).</p>
+        </div>
+      </details>
+    </figure>
+
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card">
+        <h3>Decision rules (simple "IF … THEN")</h3>
+        <p class="sub">Example rules a TMC could use. Thresholds are illustrative.</p>
+        <div class="table-wrap"><table class="wrap">
+          <thead><tr><th>IF (data)</th><th>THEN (action)</th><th>Message</th></tr></thead>
+          <tbody>
+            <tr><td>Delay &gt; 5 min <b>and</b> TSP = 1 <b>and</b> bus near a signal</td><td>Extend green (or early green) for the bus</td><td>CAM + SREM → SPATEM</td></tr>
+            <tr><td>Engine &gt; 100 °C <b>and</b> risk = High</td><td>Maintenance alert; prepare a backup bus</td><td>Cloud alert to depot</td></tr>
+            <tr><td>Bus stops on the road (breakdown)</td><td>Warn nearby vehicles about a stationary vehicle</td><td>DENM</td></tr>
+            <tr><td>Delay changes the ETA</td><td>Update the AT app and stop signs</td><td>Passenger information</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <h3>Timeline of the scenario (sample)</h3>
+        <ol class="steps">
+          <li><span class="t">08:00:00</span><br>Bus leaves Britomart. The OBU starts sending CAMs (position, speed, role = public transport).</li>
+          <li><span class="t">08:06</span><br>Heavy boarding and slow traffic near Victoria St. Speed drops to 8 km/h. AVL shows +7 min.</li>
+          <li><span class="t">08:06 + 50 ms</span><br>RSU 1 receives the CAM and TSP request. The edge node checks the Local Dynamic Map.</li>
+          <li><span class="t">08:06 + 1 s</span><br>TMC rules fire: grant TSP at Wellesley St. Engine at 103 °C triggers a maintenance alert.</li>
+          <li><span class="t">08:07</span><br>The signal holds green. The bus clears the junction. Passengers get a new ETA.</li>
+          <li><span class="t">After the trip</span><br>The bus goes to the depot for a check. If it had stopped on Queen St, a DENM would warn other vehicles.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="wh">
+    <h2>10 WH questions and answers</h2>
+    <p class="lead">Use these to explain the scenario in your own words (for example, in a presentation).</p>
+    <details class="qa" open><summary><span class="wh">1. What</span> is happening?</summary><p>A City Link bus on Queen Street is 7 minutes late at 8 AM. It is full (70 passengers), slow (8 km/h), and its engine is hot (103 °C), so its breakdown risk is High. It has asked the traffic signals for priority (TSP = 1).</p></details>
+    <details class="qa"><summary><span class="wh">2. Why</span> is the bus late?</summary><p>Peak-hour traffic, many people getting on and off (long dwell time), and red lights at busy junctions. The Dublin data shows the same pattern: delay rises with passengers (r ≈ 0.91) and falls with speed (r ≈ −0.90).</p></details>
+    <details class="qa"><summary><span class="wh">3. Who</span> is involved?</summary><ul><li>The bus driver and the on-board unit (OBU).</li><li>Roadside units (RSUs) at the traffic signals.</li><li>Traffic management centre (TMC) operators.</li><li>The bus operator's depot and maintenance team.</li><li>Passengers and other road users.</li></ul></details>
+    <details class="qa"><summary><span class="wh">4. When</span> does it happen?</summary><p>On a weekday at about 8:00 AM, during the morning peak. C-ITS works in near real time: CAMs are sent 1 to 10 times per second, and the RSU reacts in milliseconds.</p></details>
+    <details class="qa"><summary><span class="wh">5. Where</span> does it happen?</summary><p>In the Auckland CBD, from Britomart up Queen Street to Karangahape Road (K Road). The key places are the signalised junctions, for example Victoria Street and Wellesley Street.</p></details>
+    <details class="qa"><summary><span class="wh">6. Which</span> data and messages are used?</summary><ul><li>Data: GPS position, speed, passenger count (APC), delay (AVL), engine temperature and CO₂.</li><li>Messages: CAM (ETSI EN 302 637-2) for status; DENM (ETSI EN 302 637-3) for hazards; SREM/SPATEM (ETSI TS 103 301) for signal priority.</li><li>Radio: ITS-G5 (IEEE 802.11p) or C-V2X.</li></ul></details>
+    <details class="qa"><summary><span class="wh">7. Whose</span> decision is it?</summary><p>The TMC's rules and signal controller decide on TSP. The edge node can make fast local checks. The operator's depot decides on maintenance. People stay in control: operators can override the rules.</p></details>
+    <details class="qa"><summary><span class="wh">8. Whom</span> does it help?</summary><p>Passengers (shorter, more reliable trips), the operator (fewer breakdowns, better fleet use), other drivers (DENM warnings make the road safer), and the city (less idling and lower CO₂).</p></details>
+    <details class="qa"><summary><span class="wh">9. How</span> does data become action?</summary><p>Sense (OBU) → Communicate (CAM over ITS-G5/C-V2X) → Process (RSU + edge) → Decide (TMC/cloud analytics and rules) → Act (TSP green extension, DENM, maintenance alert) → Feedback (new ETA to passengers). See Figure 2.</p></details>
+    <details class="qa"><summary><span class="wh">10. How much</span> could it help?</summary><p>We cannot measure this from one sample bus. In the Dublin data, pings with TSP = 1 average 7.1 min late versus 3.3 min without it, which shows where TSP is <em>needed</em>. To measure the real benefit, an agency would run a before-and-after study on the same route and time. Any number for Auckland here would be a guess, so we do not give one.</p></details>
+  </section>
+
+  <section id="links">
+    <h2>Links to your assignments and notes</h2>
+    <p class="lead">These links work when this folder stays inside <code>ITS _Claude_Lecture_Note\Week 04 - Data Analytics for ITS and C-ITS\</code> on your D: drive.</p>
+    <div class="link-cards">
+      <a href="../../../Assignment/1st%20Assignment/MSE806-Assessment1.pdf"><div class="t">Assignment 1 brief (PDF)</div><div class="d">Dublin Bus case study report, 50%. Use Part A charts as evidence.</div></a>
+      <a href="../../Assignment%201%20-%20Dublin%20Bus%20Case%20Study/MSE806_A1_Lecture_Diagrams_Study_Guide.md"><div class="t">Assignment 1 study guide</div><div class="d">Lecture diagrams mapped to the A1 sections, with APA references.</div></a>
+      <a href="../../../Assignment/2nd%20Assignment/MSE806-Assessment2_V2.pdf"><div class="t">Assignment 2 brief (PDF)</div><div class="d">Group project with code. This dashboard is a model for a data-analytics prototype.</div></a>
+      <a href="../MSE806_Week4_C-ITS_Lecture_Notes.pdf"><div class="t">Week 4 C-ITS lecture notes</div><div class="d">OBU, RSU, TMC, CAM/DENM, ITS-G5 (Boards 1 and 2).</div></a>
+      <a href="../MSE806_Week4_Lecture_Note.pdf"><div class="t">Week 4 lecture note</div><div class="d">Data analytics for ITS and C-ITS.</div></a>
+      <a href="../../../Data%20analytics%20for%20Cooperative%20Intelligent%20Transport%20Systems.pdf"><div class="t">Javed et al. (2019) paper</div><div class="d">Course reading on data analytics for C-ITS.</div></a>
+    </div>
+  </section>
+
+  <section id="refs" class="refs">
+    <h2>References (APA 7th)</h2>
+    <div class="card">
+      <p>European Telecommunications Standards Institute. (2019a). <em>Intelligent transport systems (ITS); Vehicular communications; Basic set of applications; Part 2: Specification of cooperative awareness basic service</em> (ETSI EN 302 637-2 V1.4.1). https://www.etsi.org/deliver/etsi_en/302600_302699/30263702/01.04.01_60/en_30263702v010401p.pdf</p>
+      <p>European Telecommunications Standards Institute. (2019b). <em>Intelligent transport systems (ITS); Vehicular communications; Basic set of applications; Part 3: Specifications of decentralized environmental notification basic service</em> (ETSI EN 302 637-3 V1.3.1). https://www.etsi.org/deliver/etsi_en/302600_302699/30263703/01.03.01_60/en_30263703v010301p.pdf</p>
+      <p>European Telecommunications Standards Institute. (2021). <em>Intelligent transport systems (ITS); Vehicular communications; Basic set of applications; Facilities layer protocols and communication requirements for infrastructure services</em> (ETSI TS 103 301 V2.1.1). https://www.etsi.org/deliver/etsi_ts/103300_103399/103301/02.01.01_60/ts_103301v020101p.pdf</p>
+      <p>Javed, M. A., Zeadally, S., &amp; Ben Hamida, E. (2019). Data analytics for cooperative intelligent transport systems. <em>Vehicular Communications, 15</em>, 63–72. https://doi.org/10.1016/j.vehcom.2018.10.004</p>
+      <p>Smith, H. R., Hemily, B., &amp; Ivanovic, M. (2005). <em>Transit signal priority (TSP): A planning and implementation handbook</em>. ITS America. https://nacto.org/wp-content/uploads/2016/04/1-3_ITS-America-TSP-Handbook_2005.pdf</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  MSE806 Intelligent Transportation Systems · Week 4 study dashboard · Prepared 12 December 2026 (NZ) · Data: bus_combined.xlsx (class dataset). Part B values are illustrative.
+</footer>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
