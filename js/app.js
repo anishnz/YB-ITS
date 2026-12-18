@@ -25,10 +25,21 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   // ---------- data ----------
+  const SPEED_CATS = ["Slow (<10 km/h)", "Medium (10-20 km/h)", "Fast (20+ km/h)"];
+  const STATUS = ["On time", "Late (2-5 min)", "Very late (>5 min)"];
+  // Illustrative teaching mapping: Dublin stop -> Auckland story stop (numbers stay the real Dublin data)
+  const AKL = { "O'Connell St Lower": "Britomart (start)", "Parnell Square West": "Queen St / Customs St", "College Green Trinity": "Queen St / Victoria St", "Dawson Street": "Queen St / Wellesley St", "Leeson Street Bridge": "K Road (end)" };
+  let useAkl = false;
+  const SL = (s) => (useAkl ? AKL[s] || s : s);
   const ALL = (window.BUS_DATA || []).map((r) => ({
     ...r,
     route_id: String(r.route_id),
-    delay: toMin(r.actual_time) - toMin(r.scheduled_time),
+    delay: Math.round((toMin(r.actual_time) - toMin(r.scheduled_time)) * 100) / 100, // Excel: =ROUND(MOD(G2-F2,1)*1440,2)
+  })).map((r) => ({
+    ...r,
+    speed_category: r.speed_kmh < 10 ? SPEED_CATS[0] : r.speed_kmh < 20 ? SPEED_CATS[1] : SPEED_CATS[2], // Excel: =IF(I2<10,...)
+    schedule_hour: Number(String(r.scheduled_time).split(":")[0]),                                          // Excel: =HOUR(F2)
+    delay_status: r.delay <= 2 ? STATUS[0] : r.delay <= 5 ? STATUS[1] : STATUS[2],                         // Excel: =IF(N2<=2,...)
   }));
   const ROUTES = ["39A", "46A", "15"]; // fixed order = fixed colour slot
   const STOPS = uniq(ALL.slice().sort((a, b) => a.stop_id - b.stop_id).map((r) => r.stop_name));
@@ -134,7 +145,7 @@
     draw("cRoute", { type: "bar", data: { labels: routes.map((r) => "Route " + r), datasets: [barDs(routes.map((r) => mean(D.filter((x) => x.route_id === r).map((x) => x.delay))), routes.map(routeColor))] }, options: barOpts({ yTitle: "Minutes late", suffix: " min" }) });
 
     const stops = STOPS.filter((s) => D.some((x) => x.stop_name === s));
-    draw("cStop", { type: "bar", data: { labels: stops, datasets: [barDs(stops.map((s) => mean(D.filter((x) => x.stop_name === s).map((x) => x.delay))), css("--accent"))] }, options: barOpts({ horiz: true, xTitle: "", yTitle: "Minutes late", suffix: " min" }) });
+    draw("cStop", { type: "bar", data: { labels: stops.map(SL), datasets: [barDs(stops.map((s) => mean(D.filter((x) => x.stop_name === s).map((x) => x.delay))), css("--accent"))] }, options: barOpts({ horiz: true, xTitle: "", yTitle: "Minutes late", suffix: " min" }) });
 
     const buses = uniq(D.map((r) => r.bus_id)).sort();
     const busRoute = (b) => ALL.find((r) => r.bus_id === b).route_id;
@@ -150,7 +161,7 @@
       return `<td class="cell" style="background:${bg};color:${fg}" title="${arr.length} pings">${v.toFixed(1)}</td>`;
     };
     STOPS.forEach((s) => {
-      h += `<tr><td>${esc(s)}</td>${ROUTES.map((r) => cell(D.filter((x) => x.stop_name === s && x.route_id === r).map((x) => x.delay))).join("")}${cell(D.filter((x) => x.stop_name === s).map((x) => x.delay))}</tr>`;
+      h += `<tr><td>${esc(SL(s))}</td>${ROUTES.map((r) => cell(D.filter((x) => x.stop_name === s && x.route_id === r).map((x) => x.delay))).join("")}${cell(D.filter((x) => x.stop_name === s).map((x) => x.delay))}</tr>`;
     });
     $("heat").innerHTML = h + "</tbody>";
   }
@@ -172,11 +183,23 @@
     mk("speed_kmh", "cScSpeed", "Speed (km/h)", "rSpeed");
   }
 
+  function renderNewFields(D) {
+    const grp = (key, keys) => keys.filter((k) => D.some((x) => x[key] === k));
+    const sc = grp("speed_category", SPEED_CATS);
+    const scOpts = barOpts({ yTitle: "Minutes late", suffix: " min" });
+    scOpts.plugins.tooltip.callbacks.label = (c) => ` ${c.formattedValue} min · n = ${D.filter((x) => x.speed_category === sc[c.dataIndex]).length} pings`;
+    draw("cSpeedCat", { type: "bar", data: { labels: sc.map((k) => `${k}, n = ${D.filter((x) => x.speed_category === k).length}`), datasets: [barDs(sc.map((k) => mean(D.filter((x) => x.speed_category === k).map((x) => x.delay))), css("--accent"))] }, options: scOpts });
+    const hrs = [8, 9].filter((h) => D.some((x) => x.schedule_hour === h));
+    draw("cHour", { type: "bar", data: { labels: hrs.map((h) => `${h}:00–${h}:59 AM, n = ${D.filter((x) => x.schedule_hour === h).length}`), datasets: [barDs(hrs.map((h) => mean(D.filter((x) => x.schedule_hour === h).map((x) => x.delay))), css("--accent"))] }, options: barOpts({ yTitle: "Minutes late", suffix: " min" }) });
+    const st = STATUS;
+    draw("cStatus", { type: "bar", data: { labels: st, datasets: [barDs(st.map((k) => D.filter((x) => x.delay_status === k).length), [css("--good"), css("--warning"), css("--critical")])] }, options: barOpts({ yTitle: "Pings", d: 0 }) });
+  }
+
   function renderTSP(D) {
     const yes = D.filter((d) => d.tsp_requested === 1), no = D.filter((d) => d.tsp_requested === 0);
     draw("cTsp", { type: "bar", data: { labels: [`TSP = 1 (Yes), n = ${yes.length}`, `TSP = 0 (No), n = ${no.length}`], datasets: [barDs([mean(yes.map((d) => d.delay)), mean(no.map((d) => d.delay))], [css("--s1"), css("--neutral")])] }, options: barOpts({ yTitle: "Minutes late", suffix: " min" }) });
     const stops = STOPS.filter((s) => D.some((x) => x.stop_name === s));
-    draw("cTspStop", { type: "bar", data: { labels: stops, datasets: [barDs(stops.map((s) => D.filter((x) => x.stop_name === s && x.tsp_requested === 1).length), css("--s1"))] }, options: barOpts({ horiz: true, d: 0, yTitle: "TSP requests" }) });
+    draw("cTspStop", { type: "bar", data: { labels: stops.map(SL), datasets: [barDs(stops.map((s) => D.filter((x) => x.stop_name === s && x.tsp_requested === 1).length), css("--s1"))] }, options: barOpts({ horiz: true, d: 0, yTitle: "TSP requests" }) });
   }
 
   function renderRisk(D) {
@@ -203,20 +226,22 @@
   // ---------- table ----------
   const COLS = [
     ["ping_id", "Ping"], ["bus_id", "Bus"], ["route_id", "Route"], ["stop_name", "Stop"],
-    ["scheduled_time", "Scheduled"], ["actual_time", "Actual"], ["delay", "Delay (min)", 1],
+    ["scheduled_time", "Scheduled"], ["actual_time", "Actual"], ["delay", "delay_min", 2],
     ["passenger_count", "Passengers", 0], ["speed_kmh", "Speed (km/h)", 1], ["tsp_requested", "TSP"],
     ["engine_temp_c", "Engine °C", 0], ["co2_g_km", "CO₂ g/km", 0], ["breakdown_risk", "Risk"],
+    ["speed_category", "Speed_category"], ["schedule_hour", "Schedule-Hour"], ["delay_status", "Delay_status"],
   ];
   let sortKey = "ping_id", sortDesc = false;
   function renderTable(D) {
     const q = $("fSearch").value.trim().toLowerCase();
-    let rows = D.filter((r) => !q || [r.ping_id, r.bus_id, r.stop_name, r.route_id].join(" ").toLowerCase().includes(q));
+    let rows = D.filter((r) => !q || [r.ping_id, r.bus_id, r.stop_name, AKL[r.stop_name], r.route_id, r.speed_category, r.delay_status].join(" ").toLowerCase().includes(q));
     rows = rows.slice().sort((a, b) => { const x = a[sortKey], y = b[sortKey]; const c = typeof x === "number" ? x - y : String(x).localeCompare(String(y)); return sortDesc ? -c : c; });
     const head = `<thead><tr>${COLS.map(([k, l, d]) => `<th data-k="${k}" class="${d != null ? "num " : ""}${k === sortKey ? "sorted" + (sortDesc ? " desc" : "") : ""}">${l}</th>`).join("")}</tr></thead>`;
     const body = rows.map((r) => `<tr>${COLS.map(([k, , d]) => {
       if (k === "tsp_requested") return `<td>${r[k] ? '<span class="pill tsp">Yes</span>' : '<span class="pill no">No</span>'}</td>`;
       if (k === "breakdown_risk") return `<td>${r[k] === "High" ? '<span class="pill high">⚠ High</span>' : '<span class="pill low">✔ Low</span>'}</td>`;
       if (d != null) return `<td class="num">${Number(r[k]).toFixed(d)}</td>`;
+      if (k === "stop_name") return `<td>${esc(SL(r[k]))}</td>`;
       return `<td>${esc(r[k])}</td>`;
     }).join("")}</tr>`).join("");
     $("dataTable").innerHTML = head + `<tbody>${body || `<tr><td colspan="${COLS.length}">No rows match.</td></tr>`}</tbody>`;
@@ -273,10 +298,11 @@
     $("fStatus").textContent = `${D.length} of ${ALL.length} pings selected`;
     renderKPIs(D);
     if (!D.length) { Object.values(charts).forEach((c) => c.destroy()); Object.keys(charts).forEach((k) => delete charts[k]); renderTable(D); return; }
-    renderDelay(D); renderScatter(D); renderTSP(D); renderRisk(D); renderTable(D);
+    renderDelay(D); renderNewFields(D); renderScatter(D); renderTSP(D); renderRisk(D); renderTable(D);
   }
   ["fRoute", "fStop", "fRisk", "fTsp"].forEach((id) => $(id).addEventListener("change", renderAll));
   $("fSearch").addEventListener("input", () => renderTable(getFiltered()));
+  $("fNames").addEventListener("change", () => { useAkl = $("fNames").value === "akl"; renderAll(); });
   $("fReset").addEventListener("click", () => { ["fRoute", "fStop", "fRisk", "fTsp", "fSearch"].forEach((id) => ($(id).value = "")); renderAll(); });
   if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { setDefaults(); renderAll(); });
 

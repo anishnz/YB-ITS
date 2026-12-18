@@ -186,3 +186,14 @@ details.info[open] > summary .sh::after { content: " \25B4"; }
 .kpis + details.info, #riskTiles + details.info { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 16px; }
 @media print { details.info .info-body { display: block; } }
 #compareTable th { white-space: normal; }
+
+/* Objective badges and story (added 19 Dec 2026 NZ) */
+.obj { display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .02em; padding: 2px 8px; border-radius: 999px; margin-right: 6px; vertical-align: 2px; color: #fff; background: var(--accent); white-space: nowrap; }
+.obj.o2 { background: #6a4ce2; } .obj.o3 { background: #007a63; } .obj.o4 { background: #1757ac; } .obj.o5 { background: #b3261e; } .obj.o6 { background: #8a5a00; }
+.q-big { font-size: 1.02rem; font-weight: 600; border-left: 4px solid var(--s2); background: rgba(244,114,48,.08); padding: 10px 14px; border-radius: 8px; margin: 6px 0 10px; }
+#objectives td, #excel td { vertical-align: top; }
+#excel code { font-size: .85rem; overflow-wrap: anywhere; white-space: normal; }
+nav.top { white-space: normal; display: flex; flex-wrap: wrap; overflow-x: visible; }
+nav.top a { padding: 9px 11px; }
+@media (max-width: 700px) { nav.top { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; } }
+details.info > summary .sh { white-space: nowrap; }

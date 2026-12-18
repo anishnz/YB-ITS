@@ -15,6 +15,7 @@ the chart library (Chart.js 4.4.1, MIT licence) is saved in `js/vendor/`.
 | `js/app.js` | Calculations (delay, means, correlation, regression) and charts |
 | `js/vendor/` | Chart.js library (offline copy) and its licence |
 | `data/bus_combined.csv` / `.json` | The same data, for download or for Assignment 2 code |
+| `data/bus_combined_analysis.xlsx` | Updated Excel: delay_min, Speed_category, Schedule-Hour, Delay_status + Field_Guide, Analysis and Auckland_Story sheets |
 | `images/auckland_citylink_scenario_map.svg` | Map-style illustration of the City Link scenario |
 | `images/cits_data_to_action_flow.svg` | C-ITS flow: OBU → CAM → RSU/edge → TMC/cloud → TSP/DENM/maintenance |
 
@@ -23,3 +24,8 @@ the chart library (Chart.js 4.4.1, MIT licence) is saved in `js/vendor/`.
 - Part B (Auckland) numbers are illustrative sample values, not real Auckland Transport data.
 - The assignment links work while this folder stays in
   `ITS _Claude_Lecture_Note\Week 04 - Data Analytics for ITS and C-ITS\`.
+
+## Update, Saturday 19 December 2026 (NZ)
+- Added the Auckland case-scenario story (illustrative stop mapping), six analysis objectives linked to the graphs, and a Stop names switch (Dublin / Auckland story).
+- Added three graphs from the new Excel fields: Speed_category, Schedule-Hour and Delay_status.
+- Live site: https://yb-its.vercel.app
